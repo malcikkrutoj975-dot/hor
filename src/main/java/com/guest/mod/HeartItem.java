@@ -10,27 +10,40 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
 
+@Mod.EventBusSubscriber(modid = GuestMod.ID)
 public class HeartItem extends Item {
+    private static final String KEY = "PlayerPersisted";
+
     public HeartItem() { super(new Item.Properties()); }
 
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player p, InteractionHand hand) {
         ItemStack stack = p.getItemInHand(hand);
-        CompoundTag saved = p.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG);
+        CompoundTag saved = p.getPersistentData().getCompound(KEY);
         int count = saved.getInt("guestHearts");
         if (count >= 5) return InteractionResultHolder.fail(stack);
         if (!level.isClientSide) {
             saved.putInt("guestHearts", count + 1);
-            p.getPersistentData().put(Player.PERSISTED_NBT_TAG, saved);
+            p.getPersistentData().put(KEY, saved);
             apply(p);
             stack.shrink(1);
         }
         return InteractionResultHolder.success(stack);
     }
 
+    // keep the hearts after death
+    @SubscribeEvent
+    public static void clone(PlayerEvent.Clone e) {
+        CompoundTag old = e.getOriginal().getPersistentData().getCompound(KEY);
+        e.getEntity().getPersistentData().put(KEY, old.copy());
+    }
+
     public static void apply(Player p) {
-        int count = p.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG).getInt("guestHearts");
+        int count = p.getPersistentData().getCompound(KEY).getInt("guestHearts");
         var health = p.getAttribute(Attributes.MAX_HEALTH);
         var id = ResourceLocation.fromNamespaceAndPath(GuestMod.ID, "hearts");
         health.removeModifier(id);
